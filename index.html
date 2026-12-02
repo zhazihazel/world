@@ -1,0 +1,844 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VOID SHIFT</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  overflow: hidden;
+  background: #03030b;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+canvas {
+  display: block;
+}
+
+#ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#title {
+  position: absolute;
+  top: 25px;
+  left: 30px;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 5px;
+  color: #00f7ff;
+  text-shadow: 0 0 25px #00f7ff;
+}
+
+#stats {
+  position: absolute;
+  top: 25px;
+  right: 30px;
+  text-align: right;
+  font-size: 18px;
+  line-height: 2;
+}
+
+#message {
+  position: absolute;
+  top: 40%;
+  width: 100%;
+  text-align: center;
+  font-size: 35px;
+  font-weight: bold;
+  color: #ff00cc;
+  text-shadow: 0 0 25px #ff00cc;
+}
+
+#menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background: #03030bcc;
+  pointer-events: auto;
+  text-align: center;
+}
+
+#menu h1 {
+  font-size: clamp(40px, 8vw, 90px);
+  color: #00f7ff;
+  text-shadow: 0 0 40px #00f7ff;
+  letter-spacing: 8px;
+}
+
+#menu p {
+  margin: 25px;
+  line-height: 1.8;
+  color: #a5d9e8;
+}
+
+button {
+  background: transparent;
+  border: 2px solid #00f7ff;
+  color: #00f7ff;
+  padding: 18px 35px;
+  font-size: 18px;
+  letter-spacing: 3px;
+  cursor: pointer;
+  box-shadow: 0 0 25px #00f7ff44;
+}
+
+button:hover {
+  background: #00f7ff22;
+  box-shadow: 0 0 45px #00f7ff;
+}
+
+#help {
+  position: absolute;
+  bottom: 20px;
+  left: 25px;
+  color: #8bb9c9;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.hidden {
+  display: none !important;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+  <div id="title">VOID//SHIFT</div>
+
+  <div id="stats">
+    SHARDS: <span id="score">0</span><br>
+    TIME: <span id="time">60</span><br>
+    GRAVITY: <span id="gravity">DOWN</span>
+  </div>
+
+  <div id="message"></div>
+
+  <div id="help">
+    WASD — движение<br>
+    SPACE — прыжок<br>
+    SHIFT — рывок<br>
+    E — перевернуть гравитацию<br>
+    MOUSE — обзор
+  </div>
+
+  <div id="menu">
+    <h1>BREAK REALITY</h1>
+    <p>
+      Мир сломан.<br>
+      Гравитация больше не подчиняется законам физики.<br>
+      Собирай кристаллы. Избегай охотников. Выживи.
+    </p>
+    <button id="start">ENTER THE VOID</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// =======================
+// СЦЕНА
+// =======================
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color(0x03030b);
+scene.fog = new THREE.FogExp2(0x03030b, 0.015);
+
+const camera = new THREE.PerspectiveCamera(
+  75,
+  innerWidth / innerHeight,
+  0.1,
+  200
+);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.4;
+
+document.body.appendChild(renderer.domElement);
+
+// =======================
+// СВЕТ
+// =======================
+
+scene.add(
+  new THREE.HemisphereLight(
+    0x66eeff,
+    0x160020,
+    2
+  )
+);
+
+const light = new THREE.PointLight(
+  0x00eeff,
+  100,
+  100
+);
+
+light.position.set(0, 15, 0);
+scene.add(light);
+
+const pinkLight = new THREE.PointLight(
+  0xff00cc,
+  80,
+  80
+);
+
+pinkLight.position.set(-15, 8, -15);
+scene.add(pinkLight);
+
+// =======================
+// МАТЕРИАЛЫ
+// =======================
+
+function material(color, intensity = 1) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: intensity,
+    metalness: 0.6,
+    roughness: 0.25
+  });
+}
+
+const cyan = material(0x00eeff, 2);
+const pink = material(0xff00cc, 2);
+const dark = material(0x10152b, 0.3);
+
+// =======================
+// АРЕНА
+// =======================
+
+const arena = new THREE.Group();
+scene.add(arena);
+
+const floor = new THREE.Mesh(
+  new THREE.BoxGeometry(60, 1, 60),
+  dark
+);
+
+floor.position.y = -0.5;
+arena.add(floor);
+
+const grid = new THREE.GridHelper(
+  60,
+  60,
+  0x00eeff,
+  0x142447
+);
+
+grid.position.y = 0.02;
+arena.add(grid);
+
+// Стены
+
+for (let i = 0; i < 4; i++) {
+  const angle = i * Math.PI / 2;
+
+  const wall = new THREE.Mesh(
+    new THREE.BoxGeometry(60, 12, 1),
+    dark
+  );
+
+  wall.position.set(
+    Math.cos(angle) * 30,
+    6,
+    Math.sin(angle) * 30
+  );
+
+  wall.rotation.y = -angle;
+  arena.add(wall);
+
+  const neon = new THREE.Mesh(
+    new THREE.BoxGeometry(60, 0.12, 0.12),
+    i % 2 ? pink : cyan
+  );
+
+  neon.position.copy(wall.position);
+  neon.position.y = 11;
+  neon.rotation.y = -angle;
+
+  arena.add(neon);
+}
+
+// Неоновые башни
+
+for (let i = 0; i < 30; i++) {
+  const x = (Math.random() - 0.5) * 50;
+  const z = (Math.random() - 0.5) * 50;
+
+  if (Math.abs(x) < 6 && Math.abs(z) < 6) {
+    continue;
+  }
+
+  const height = 2 + Math.random() * 9;
+
+  const tower = new THREE.Mesh(
+    new THREE.BoxGeometry(1.5, height, 1.5),
+    dark
+  );
+
+  tower.position.set(x, height / 2, z);
+  arena.add(tower);
+
+  const top = new THREE.Mesh(
+    new THREE.BoxGeometry(1.7, 0.1, 1.7),
+    i % 2 ? cyan : pink
+  );
+
+  top.position.set(x, height, z);
+  arena.add(top);
+}
+
+// =======================
+// ЗВЁЗДЫ
+// =======================
+
+const starGeometry = new THREE.BufferGeometry();
+const starPositions = [];
+
+for (let i = 0; i < 1500; i++) {
+  starPositions.push(
+    (Math.random() - 0.5) * 200,
+    Math.random() * 100,
+    (Math.random() - 0.5) * 200
+  );
+}
+
+starGeometry.setAttribute(
+  'position',
+  new THREE.Float32BufferAttribute(starPositions, 3)
+);
+
+const stars = new THREE.Points(
+  starGeometry,
+  new THREE.PointsMaterial({
+    color: 0x88eeff,
+    size: 0.15
+  })
+);
+
+scene.add(stars);
+
+// =======================
+// ИГРОК
+// =======================
+
+const player = new THREE.Group();
+scene.add(player);
+
+const core = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(0.7, 2),
+  material(0x00eeff, 3)
+);
+
+player.add(core);
+
+const playerRing = new THREE.Mesh(
+  new THREE.TorusGeometry(1, 0.04, 8, 50),
+  cyan
+);
+
+playerRing.rotation.x = Math.PI / 2;
+player.add(playerRing);
+
+player.position.set(0, 1.5, 0);
+
+// =======================
+// КРИСТАЛЛЫ
+// =======================
+
+const shards = [];
+
+function createShard() {
+  const shard = new THREE.Group();
+
+  const crystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.6),
+    pink
+  );
+
+  shard.add(crystal);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.9, 0.03, 8, 40),
+    cyan
+  );
+
+  shard.add(ring);
+
+  shard.position.set(
+    (Math.random() - 0.5) * 50,
+    1 + Math.random() * 7,
+    (Math.random() - 0.5) * 50
+  );
+
+  if (shard.position.length() < 8) {
+    shard.position.x += 12;
+  }
+
+  scene.add(shard);
+  shards.push(shard);
+}
+
+for (let i = 0; i < 25; i++) {
+  createShard();
+}
+
+// =======================
+// ПОРТАЛЫ
+// =======================
+
+const portals = [];
+
+function createPortal(x, z, color) {
+  const portal = new THREE.Group();
+
+  const outer = new THREE.Mesh(
+    new THREE.TorusGeometry(2.5, 0.15, 12, 64),
+    color
+  );
+
+  portal.add(outer);
+
+  const inner = new THREE.Mesh(
+    new THREE.CircleGeometry(2.3, 64),
+    new THREE.MeshBasicMaterial({
+      color: color.color,
+      transparent: true,
+      opacity: 0.2,
+      side: THREE.DoubleSide
+    })
+  );
+
+  portal.add(inner);
+
+  portal.position.set(x, 4, z);
+
+  scene.add(portal);
+  portals.push(portal);
+}
+
+createPortal(-22, -22, cyan);
+createPortal(22, 22, pink);
+
+// =======================
+// ОХОТНИКИ
+// =======================
+
+const enemies = [];
+
+function createEnemy() {
+  const enemy = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.9, 1),
+    material(0xff0033, 3)
+  );
+
+  enemy.add(body);
+
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.2 + i * 0.2, 0.04, 8, 40),
+      pink
+    );
+
+    ring.rotation.set(
+      Math.random() * 3,
+      Math.random() * 3,
+      Math.random() * 3
+    );
+
+    enemy.add(ring);
+  }
+
+  enemy.position.set(
+    (Math.random() - 0.5) * 40,
+    4,
+    (Math.random() - 0.5) * 40
+  );
+
+  enemy.userData.phase = Math.random() * 10;
+
+  scene.add(enemy);
+  enemies.push(enemy);
+}
+
+for (let i = 0; i < 4; i++) {
+  createEnemy();
+}
+
+// =======================
+// УПРАВЛЕНИЕ
+// =======================
+
+const keys = {};
+
+let yaw = 0;
+let pitch = 0;
+let gravity = 1;
+
+let velocity = new THREE.Vector3();
+
+let score = 0;
+let timeLeft = 60;
+
+let running = false;
+let dashCooldown = 0;
+let invulnerability = 0;
+
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+
+  if (e.code === 'KeyE' && running) {
+    gravity *= -1;
+    velocity.y = 0;
+
+    player.position.y =
+      gravity === 1 ? 1.5 : 10;
+
+    document.getElementById('gravity').textContent =
+      gravity === 1 ? 'DOWN' : 'UP';
+
+    showMessage('GRAVITY SHIFT!');
+  }
+
+  if (e.code === 'Space' && running) {
+    velocity.y = gravity * 12;
+  }
+
+  if (e.code === 'ShiftLeft' && running) {
+    if (dashCooldown <= 0) {
+      velocity.x += -Math.sin(yaw) * 25;
+      velocity.z += -Math.cos(yaw) * 25;
+
+      dashCooldown = 1;
+      invulnerability = 0.5;
+
+      showMessage('PHASE DASH');
+    }
+  }
+});
+
+document.addEventListener('keyup', e => {
+  keys[e.code] = false;
+});
+
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement === renderer.domElement) {
+    yaw -= e.movementX * 0.002;
+    pitch -= e.movementY * 0.002;
+
+    pitch = Math.max(
+      -0.8,
+      Math.min(0.8, pitch)
+    );
+  }
+});
+
+// =======================
+// СООБЩЕНИЯ
+// =======================
+
+let messageTimer = 0;
+
+function showMessage(text) {
+  const el = document.getElementById('message');
+
+  el.textContent = text;
+  messageTimer = 1.2;
+}
+
+// =======================
+// СТАРТ
+// =======================
+
+document.getElementById('start').onclick = () => {
+  running = true;
+
+  document.getElementById('menu').classList.add('hidden');
+
+  renderer.domElement.requestPointerLock();
+};
+
+// =======================
+// СБОР КРИСТАЛЛОВ
+// =======================
+
+function collectShard(shard) {
+  scene.remove(shard);
+
+  const index = shards.indexOf(shard);
+
+  if (index !== -1) {
+    shards.splice(index, 1);
+  }
+
+  score += 10;
+
+  document.getElementById('score').textContent = score;
+
+  showMessage('+10 SHARDS');
+
+  createShard();
+}
+
+// =======================
+// ИГРОВОЙ ЦИКЛ
+// =======================
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.04);
+  const t = clock.elapsedTime;
+
+  if (running) {
+    timeLeft -= dt;
+
+    document.getElementById('time').textContent =
+      Math.max(0, Math.ceil(timeLeft));
+
+    if (timeLeft <= 0) {
+      running = false;
+
+      document.exitPointerLock();
+
+      document.getElementById('menu').classList.remove('hidden');
+
+      document.querySelector('#menu h1').textContent =
+        'REALITY BROKEN';
+
+      document.querySelector('#menu p').innerHTML =
+        `Ты собрал ${score} осколков.<br>Попробуй побить свой рекорд.`;
+
+      document.getElementById('start').textContent =
+        'PLAY AGAIN';
+    }
+
+    dashCooldown = Math.max(0, dashCooldown - dt);
+    invulnerability = Math.max(0, invulnerability - dt);
+
+    // Движение
+
+    const forward = new THREE.Vector3(
+      -Math.sin(yaw), 0, -Math.cos(yaw)
+    );
+
+    const right = new THREE.Vector3(
+      Math.cos(yaw), 0, -Math.sin(yaw)
+    );
+
+    const move = new THREE.Vector3();
+
+    if (keys.KeyW) move.add(forward);
+    if (keys.KeyS) move.sub(forward);
+    if (keys.KeyD) move.add(right);
+    if (keys.KeyA) move.sub(right);
+
+    if (move.lengthSq() > 0) {
+      move.normalize();
+    }
+
+    velocity.x = THREE.MathUtils.damp(
+      velocity.x, move.x * 10, 7, dt
+    );
+
+    velocity.z = THREE.MathUtils.damp(
+      velocity.z, move.z * 10, 7, dt
+    );
+
+    velocity.y -= gravity * 22 * dt;
+
+    player.position.addScaledVector(velocity, dt);
+
+    // Пол и потолок
+
+    if (gravity === 1 && player.position.y < 1.5) {
+      player.position.y = 1.5;
+      velocity.y = 0;
+    }
+
+    if (gravity === -1 && player.position.y > 10) {
+      player.position.y = 10;
+      velocity.y = 0;
+    }
+
+    // Границы
+
+    player.position.x = THREE.MathUtils.clamp(
+      player.position.x, -27, 27
+    );
+
+    player.position.z = THREE.MathUtils.clamp(
+      player.position.z, -27, 27
+    );
+
+    // Анимация игрока
+
+    core.rotation.x += dt * 2;
+    core.rotation.y += dt * 3;
+
+    playerRing.rotation.z += dt * 2;
+
+    // Камера
+
+    const target = player.position.clone();
+
+    const cameraDirection = new THREE.Vector3(
+      Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      Math.cos(yaw) * Math.cos(pitch)
+    );
+
+    camera.position.copy(
+      target.clone().add(
+        cameraDirection.multiplyScalar(9)
+      )
+    );
+
+    camera.position.y += 2;
+
+    camera.lookAt(target);
+
+    // Кристаллы
+
+    for (const shard of [...shards]) {
+      shard.rotation.y += dt * 2;
+      shard.rotation.x += dt;
+
+      shard.position.y +=
+        Math.sin(t * 2 + shard.position.x) * dt;
+
+      if (shard.position.distanceTo(player.position) < 1.7) {
+        collectShard(shard);
+      }
+    }
+
+    // Порталы
+
+    portals.forEach(portal => {
+      portal.rotation.z += dt;
+
+      if (portal.position.distanceTo(player.position) < 2.5) {
+        gravity *= -1;
+
+        player.position.y =
+          gravity === 1 ? 1.5 : 9.5;
+
+        velocity.y = 0;
+
+        showMessage('DIMENSION SHIFT');
+
+        portal.position.x =
+          (Math.random() - 0.5) * 45;
+
+        portal.position.z =
+          (Math.random() - 0.5) * 45;
+
+        document.getElementById('gravity').textContent =
+          gravity === 1 ? 'DOWN' : 'UP';
+      }
+    });
+
+    // Охотники
+
+    enemies.forEach(enemy => {
+      enemy.userData.phase += dt;
+
+      enemy.position.y =
+        4 + Math.sin(enemy.userData.phase * 2);
+
+      enemy.position.lerp(
+        new THREE.Vector3(
+          player.position.x,
+          4,
+          player.position.z
+        ),
+        dt * 0.1
+      );
+
+      enemy.lookAt(player.position);
+
+      if (
+        enemy.position.distanceTo(player.position) < 1.8 &&
+        invulnerability <= 0
+      ) {
+        score = Math.max(0, score - 20);
+
+        document.getElementById('score').textContent = score;
+
+        invulnerability = 1.5;
+
+        velocity.x += (Math.random() - 0.5) * 15;
+        velocity.z += (Math.random() - 0.5) * 15;
+        velocity.y = 8;
+
+        showMessage('HUNTER ATTACK!');
+      }
+    });
+
+    // Свет движется вокруг арены
+
+    light.position.x = Math.sin(t) * 20;
+    light.position.z = Math.cos(t) * 20;
+
+    pinkLight.position.x = Math.cos(t * 0.7) * 20;
+    pinkLight.position.z = Math.sin(t * 0.7) * 20;
+
+    // Сообщения
+
+    if (messageTimer > 0) {
+      messageTimer -= dt;
+
+      if (messageTimer <= 0) {
+        document.getElementById('message').textContent = '';
+      }
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// =======================
+// РАЗМЕР ОКНА
+// =======================
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+
+</body>
+</html>
